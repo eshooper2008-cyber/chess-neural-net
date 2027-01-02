@@ -98,6 +98,7 @@ footer{border-top:1px solid var(--line);margin-top:4.5rem;padding-top:1.2rem;col
         <label><input type="radio" name="depth" value="2">2</label>
         <label><input type="radio" name="depth" value="3" checked>3</label>
         <label><input type="radio" name="depth" value="4">4</label>
+        <label><input type="radio" name="depth" value="5">5</label>
       </div>
       <p class="hint" id="hint"></p>
     </fieldset>
@@ -228,7 +229,7 @@ footer{border-top:1px solid var(--line);margin-top:4.5rem;padding-top:1.2rem;col
 <script src="engine.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const HINTS = { 1: 'Its own move only. It often misses your reply.', 2: 'Its move and your reply.', 3: 'Its move, your reply, its next move.', 4: 'Two moves each. This can take a few seconds.' };
+const HINTS = { 1: 'Its own move only. It often misses your reply.', 2: 'Its move and your reply.', 3: 'Its move, your reply, its next move.', 4: 'Two moves each. This can take a few seconds.', 5: 'Three of its moves, two of yours. This can take 10 seconds or more.' };
 const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 let pos = parseFen(START), played = [], sans = [], picked = -1, thinking = false, ready = false, failed = false, job = 0;
 const worker = new Worker('engine.js');
