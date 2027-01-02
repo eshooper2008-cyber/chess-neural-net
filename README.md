@@ -4,9 +4,9 @@ A small neural net that judges chess positions, trained on scores from the [Lich
 
 ## [Play against it in your browser](https://eshooper2008-cyber.github.io/chess-neural-net/)
 
-You play White, and you choose how many moves ahead it looks, from 1 to 5.
+You play White, and the difficulty, from 1 to 5, is how many moves ahead it looks.
 
-[![The play page, with the board on the left and the controls on the right](docs/img/play.png)](https://eshooper2008-cyber.github.io/chess-neural-net/)
+[![The play page, with the difficulty buttons above the board](docs/img/play.png)](https://eshooper2008-cyber.github.io/chess-neural-net/)
 
 <!--story-->
 ## How it works
