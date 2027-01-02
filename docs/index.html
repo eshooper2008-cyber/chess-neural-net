@@ -1,20 +1,20 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<!-- Positions and scores: Lichess (CC0), evaluated with Stockfish. Piece drawings: Colin M.L. Burnett, CC BY-SA 3.0. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chess neural net</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><path fill='%23eef0dc' d='M0 0h8v8H0z'/><path fill='%232d5140' d='M4 0h4v4H4zM0 4h4v4H0z'/></svg>">
-<meta name="description" content="Play White against a small neural net that learned chess from 2.18 million Lichess positions, and see how it was built.">
+<meta name="description" content="Play White against a small neural net that learned chess from 2.18 million Lichess positions.">
 <style>
 @font-face{font-family:Archivo;src:url(archivo.woff2) format('woff2');font-weight:100 900;font-stretch:62% 125%;font-display:swap}
 :root{--ink:#16211b;--soft:#4d5b53;--line:#d9e0db;--felt:#2d5140;--dark:#5b8266;--light:#eef0dc;--mark:#f2c14e;--blue:#1c62b5}
 *{box-sizing:border-box}
 body{margin:0;background:#fff;color:var(--ink);font:400 17px/1.6 Archivo,system-ui,sans-serif}
 a{color:var(--blue)}
-h1,h2{font-stretch:112%;font-weight:700;line-height:1.12;margin:0;text-wrap:balance}
+h1{font-stretch:112%;font-weight:700;line-height:1.12;margin:0;text-wrap:balance}
 h1{font-size:clamp(2rem,3.6vw,3.1rem)}
-h2{font-size:1.65rem;margin-top:4.5rem}
 button,input,label{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 
@@ -61,23 +61,12 @@ dialog p{margin:0 0 14px;font-weight:600}
 dialog div{display:flex;gap:10px}
 dialog button{width:72px;height:72px;padding:6px}
 
-main{max-width:1000px;margin:0 auto;padding:16px clamp(20px,5vw,48px) 90px}
-main p,main ul{max-width:66ch}
-main p{margin:1rem 0}
-figure{margin:1.8rem 0}
-figure img{display:block;max-width:100%;height:auto}
-figcaption{color:var(--soft);font-size:15px;max-width:66ch;margin-top:8px}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;margin:1.4rem 0;font-variant-numeric:tabular-nums}
-th,td{text-align:left;padding:9px 26px 9px 0;border-bottom:1px solid var(--line)}
-footer{border-top:1px solid var(--line);margin-top:4.5rem;padding-top:1.2rem;color:var(--soft);font-size:15px}
 @media(max-width:860px){
   .play{grid-template-columns:1fr;min-height:0}
   .felt{padding:14px}
   .board{position:relative;top:0;width:min(100%,560px)}
   .panel{padding:26px 20px 10px;gap:18px;max-width:none}
   .depth{width:100%}.depth label{flex:1;width:auto}
-  main{padding-top:0}
 }
 @media(max-width:500px){.sq i{font-size:8px}}
 @media(prefers-reduced-motion:reduce){.chance span{transition:none}}
@@ -113,119 +102,6 @@ footer{border-top:1px solid var(--line);margin-top:4.5rem;padding-top:1.2rem;col
 </section>
 <dialog id="promote" aria-label="Choose a promotion piece"><p>Promote to</p><div></div></dialog>
 
-<main><h2>How it works</h2>
-<figure class="scroll"><img loading="lazy" width="885" height="273" alt="Lichess database, position, inputs, neural net, win chance, search" src="img/pipeline.png" /></figure>
-<p>The net only answers one question: how likely is White to win from here? The search does the rest. It tries moves, asks the net about the positions they lead to, and plays the move with the best outcome.</p>
-<h2>The data</h2>
-<p>Every training position comes from the <a href="https://database.lichess.org/#evals">Lichess evaluation database</a>: about 419 million positions scored by Stockfish, free and in the public domain. This project uses 2.18 million of them. Each line holds a position and Stockfish's score for it:</p>
-<pre class="scroll" style="background:#f3f6f3;padding:14px 18px;font-size:14px;line-height:1.5"><code class="language-json">{&quot;fen&quot;: &quot;7r/1p3k2/p1bPR3/5p2/2B2P1p/8/PP4P1/3K4 b - -&quot;,
- &quot;evals&quot;: [{&quot;pvs&quot;: [{&quot;cp&quot;: 69, &quot;line&quot;: &quot;f7g7 e6e2 ...&quot;}], &quot;depth&quot;: 46}]}
-</code></pre>
-<p><code>fen</code> is the board, <code>cp</code> is the score in hundredths of a pawn from White's side, and <code>depth</code> is how far Stockfish looked. The deepest score is the one the net learns from.</p>
-<h3 style="margin:2.6rem 0 0;font-size:1.2rem">Turning a board into numbers</h3>
-<figure class="scroll"><img loading="lazy" width="1106" height="540" alt="A board next to its 64 by 12 grid of inputs, with the bishop on c4 highlighted" src="img/encoding.png" /></figure>
-<p>Each of the 64 squares gets 12 inputs, one for every kind of piece, and at most one of them is switched on. Numbering the pieces 0 to 11 instead would tell the net that a white king is eleven times a black knight. One more input says whose turn it is, because the same board can be winning or losing depending on who moves. That makes 64 × 12 + 1 = 769 inputs.</p>
-<h3 style="margin:2.6rem 0 0;font-size:1.2rem">Turning a score into a target</h3>
-<figure class="scroll"><img loading="lazy" width="728" height="450" alt="An S-shaped curve from Stockfish's score to White's chance of winning" src="img/target.png" /></figure>
-<p>Being 12 pawns ahead is hardly better than being 8 ahead, so scores are squashed into a chance of winning with <code>sigmoid(cp / 250)</code>. That lets the net spend its effort on close positions.</p>
-<h2>The net</h2>
-<figure class="scroll"><img loading="lazy" width="885" height="369" alt="769 inputs, two layers of 256 neurons, one output" src="img/network.png" /></figure>
-<p>Three layers and 263,169 weights. It trains with backpropagation: guess, compare with Stockfish, and nudge every weight to make the error smaller.</p>
-<h2>The first net memorized its answers</h2>
-<p>The first run, <a href="https://github.com/eshooper2008-cyber/chess-neural-net/blob/main/chess_bot.py"><code>chess_bot.py</code></a>, took 100,000 steps on 1 million positions. The loss settled at about 0.52. The lowest possible is about 0.50, because even perfect answers cost something when the target is a probability, so it looked nearly finished.</p>
-<p>Then it played. On move 3 it ignored a free knight, and ten moves later it gave up its queen for one.</p>
-<figure class="scroll"><img loading="lazy" width="820" height="446" alt="First net unseen loss 0.134 against 0.015 on training positions; retrained net 0.068 against 0.047" src="img/memorized.png" /></figure>
-<p>On positions it had trained on, it was off by 5 percentage points on average. On new ones, it was off by 12. It had seen each position about 410 times and learned them by heart, and in a real game almost every position is new.</p>
-<h2>The fix: more positions, fewer steps</h2>
-<figure class="scroll"><img loading="lazy" width="752" height="450" alt="Loss on unseen positions falling from 0.080 to 0.068 over 6,240 steps" src="img/training.png" /></figure>
-<p>The same net was retrained with four changes:</p>
-<div class="scroll"><table>
-<thead>
-<tr>
-<th></th>
-<th>First net</th>
-<th>Retrained net</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Positions</td>
-<td>1 million</td>
-<td>2.18 million</td>
-</tr>
-<tr>
-<td>Steps</td>
-<td>100,000</td>
-<td>6,240</td>
-</tr>
-<tr>
-<td>Learning rate</td>
-<td>fixed at 0.001</td>
-<td>shrinks from 0.001 to 0</td>
-</tr>
-<tr>
-<td>Held-out test positions</td>
-<td>none</td>
-<td>50,000</td>
-</tr>
-</tbody>
-</table></div>
-<p>This cut the loss on unseen positions in half, and it shows on the board. This is the same position from move 3:</p>
-<figure class="scroll"><img loading="lazy" width="853" height="477" alt="The first net plays Nf6; the retrained net plays exf3 and wins the knight" src="img/knight.png" /></figure>
-<p>Head to head, both looking 3 moves ahead:</p>
-<figure class="scroll"><img loading="lazy" width="775" height="142" alt="19 wins, 1 draw and 4 losses for the retrained net" src="img/match.png" /></figure>
-<p>The retrained net is the one on the play page.</p>
-<h2>What it learned</h2>
-<figure class="scroll"><img loading="lazy" width="574" height="578" alt="A density plot of the net's answers against Stockfish's, mostly along the diagonal" src="img/predictions.png" /></figure>
-<p>Darker means more positions, and a perfect net would sit on the dashed line. The faint column at 50% is positions Stockfish calls dead even that the net thinks someone is winning.</p>
-<p>Nobody told it what the pieces are worth. Taking pieces off the board and asking again shows that it worked out the order for itself:</p>
-<figure class="scroll"><img loading="lazy" width="725" height="420" alt="Pawn 0.41, knight 0.83, bishop 1.20, rook 1.43, queen 2.68" src="img/pieces.png" /></figure>
-<p>These come from fairly even positions, and they are smaller than the textbook 1, 3, 3, 5 and 9.</p>
-<p>It also has opinions about squares. Moving a lone white knight around the board shows it likes advanced, central squares and dislikes the back rows and the left edge:</p>
-<figure class="scroll"><img loading="lazy" width="509" height="573" alt="A board of scores, highest around e7, f6 and h6, lowest on a1, a2 and b1" src="img/squares.png" /></figure>
-<h2>Looking ahead</h2>
-<p>The net can't see tactics. It judges a board as it stands, so a queen that is about to be taken still counts as a queen. Search fixes that by playing the moves out.</p>
-<figure class="scroll"><img loading="lazy" width="776" height="450" alt="Positions visited by depth, with and without pruning" src="img/search.png" /></figure>
-<p>Checking every line gets expensive fast. Once a reply already refutes a move, the other replies don't matter, so the search skips them. This is alpha-beta pruning, and it gives the same answer for far less work. At 1 move ahead the pruned search visits more positions, because it also plays out captures to the end. Without that, it would take a defended pawn with its queen and think it had won a pawn.</p>
-<h2>Trying evolution</h2>
-<figure class="scroll"><img loading="lazy" width="785" height="462" alt="Winners score about 57% in their own games and about 51% when retested" src="img/evolution.png" /></figure>
-<p>Could the net improve by playing itself? Each generation made 20 slightly changed copies, had each play the parent 40 times from random openings, and kept the best one if it also won a retest.</p>
-<p>The winners were mostly lucky. They averaged 57% in their 40 games but only 51% over 200 new ones, and just 1 of 12 passed. The final net scored 50.1% against the one it started from over 600 games, so evolution gained nothing measurable here.</p>
-<h2>How strong is it?</h2>
-<p>Not very, yet. It played Stockfish turned down to its weakest rated setting, 1320, with Stockfish given 0.05 seconds a move:</p>
-<div class="scroll"><table>
-<thead>
-<tr>
-<th>Looking ahead</th>
-<th>Games</th>
-<th>Won</th>
-<th>Drawn</th>
-<th>Lost</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1 move</td>
-<td>30</td>
-<td>1</td>
-<td>0</td>
-<td>29</td>
-</tr>
-<tr>
-<td>3 moves</td>
-<td>17</td>
-<td>4</td>
-<td>1</td>
-<td>12</td>
-</tr>
-</tbody>
-</table></div>
-<p>That's a small sample, so it's a rough guide. Looking further ahead clearly helps.</p>
-<h2>What's next</h2>
-<ul>
-<li><strong>More positions.</strong> Only about half a percent of the database has been used, and more data has helped the most so far.</li>
-<li><strong>Evolution that averages all the copies</strong> instead of keeping one, so no game is wasted.</li>
-</ul><footer>Positions and scores from <a href="https://database.lichess.org/">Lichess</a>, evaluated with Stockfish. Piece drawings by Colin M.L. Burnett, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>. <a href="https://github.com/eshooper2008-cyber/chess-neural-net">Code on GitHub</a></footer></main>
 <script src="engine.js"></script>
 <script>
 const $ = id => document.getElementById(id);
